@@ -98,6 +98,30 @@ describe("backup", () => {
     expect(r).toEqual({ ok: false, error: "欠席の記録の1件目の形が違います" });
   });
 
+  it("41文字の名前の授業が1件でもあれば、まるごと読み込まない", () => {
+    const r = parseBackup(
+      withChange((d) => {
+        (d.courses as { name: string }[])[1].name = "あ".repeat(41);
+      }),
+    );
+    expect(r).toEqual({ ok: false, error: "授業の2件目の形が違います" });
+  });
+
+  it("0.5刻みでない maxHours・hoursPerClass の授業が1件でもあれば、まるごと読み込まない", () => {
+    const r1 = parseBackup(
+      withChange((d) => {
+        (d.courses as { limit: unknown }[])[1].limit = { kind: "hours", maxHours: 6, hoursPerClass: 1.3 };
+      }),
+    );
+    expect(r1).toEqual({ ok: false, error: "授業の2件目の形が違います" });
+    const r2 = parseBackup(
+      withChange((d) => {
+        (d.courses as { limit: unknown }[])[1].limit = { kind: "hours", maxHours: 6.25, hoursPerClass: 1.5 };
+      }),
+    );
+    expect(r2).toEqual({ ok: false, error: "授業の2件目の形が違います" });
+  });
+
   it("同じマス・重なったid・授業の無い欠席はエラー", () => {
     expect(
       parseBackup(

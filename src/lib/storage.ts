@@ -24,6 +24,11 @@ function isFiniteNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
 }
 
+/** 0.5刻みか（仕様書「欠席の上限」） */
+function isHalfStep(n: number): boolean {
+  return Number.isInteger(n * 2);
+}
+
 function parseLimit(v: unknown): Limit | null {
   if (!isObject(v)) return null;
   if (v.kind === "count" && isFiniteNumber(v.max) && Number.isInteger(v.max) && v.max >= 0 && v.max <= 99) {
@@ -35,8 +40,10 @@ function parseLimit(v: unknown): Limit | null {
     isFiniteNumber(v.hoursPerClass) &&
     v.maxHours >= 0 &&
     v.maxHours <= 999 &&
+    isHalfStep(v.maxHours) &&
     v.hoursPerClass >= 0.5 &&
-    v.hoursPerClass <= 12
+    v.hoursPerClass <= 12 &&
+    isHalfStep(v.hoursPerClass)
   ) {
     return { kind: "hours", maxHours: v.maxHours, hoursPerClass: v.hoursPerClass };
   }
@@ -47,12 +54,14 @@ export function parseCourse(v: unknown): Course | null {
   if (!isObject(v)) return null;
   const { id, name, weekday, period } = v;
   if (typeof id !== "string" || id === "") return null;
-  if (typeof name !== "string" || name.trim() === "") return null;
+  if (typeof name !== "string") return null;
+  const trimmed = name.trim();
+  if (trimmed === "" || trimmed.length > 40) return null;
   if (!isFiniteNumber(weekday) || !Number.isInteger(weekday) || weekday < 1 || weekday > 5) return null;
   if (!isFiniteNumber(period) || !Number.isInteger(period) || period < 1 || period > 6) return null;
   const limit = parseLimit(v.limit);
   if (!limit) return null;
-  const course: Course = { id, name: name.trim(), weekday: weekday as Weekday, period: period as Period, limit };
+  const course: Course = { id, name: trimmed, weekday: weekday as Weekday, period: period as Period, limit };
   const per = v.latesPerAbsence;
   if (
     isFiniteNumber(per) &&

@@ -123,6 +123,37 @@ describe("保存と読み込み", () => {
   });
 });
 
+describe("授業の検査（仕様書どおり）", () => {
+  const hours = (over: Record<string, unknown>) => ({ ...boki, ...over });
+
+  it("名前は前後の空白を取って1〜40文字。41文字と空白だけは捨てる", () => {
+    expect(parseData(JSON.stringify({ version: 1, courses: [hours({ name: "あ".repeat(40) })], absences: [] })).courses).toHaveLength(1);
+    expect(parseData(JSON.stringify({ version: 1, courses: [hours({ name: "あ".repeat(41) })], absences: [] })).courses).toEqual([]);
+    expect(parseData(JSON.stringify({ version: 1, courses: [hours({ name: "   " })], absences: [] })).courses).toEqual([]);
+    const trimmed = parseData(JSON.stringify({ version: 1, courses: [hours({ name: `  ${"あ".repeat(40)}  ` })], absences: [] }));
+    expect(trimmed.courses[0].name).toBe("あ".repeat(40));
+  });
+
+  it("時間数の maxHours・hoursPerClass は0.5刻みだけ通す", () => {
+    const read = (limit: unknown) => parseData(JSON.stringify({ version: 1, courses: [hours({ limit })], absences: [] })).courses;
+    expect(read({ kind: "hours", maxHours: 6, hoursPerClass: 1.5 })).toHaveLength(1);
+    expect(read({ kind: "hours", maxHours: 6.5, hoursPerClass: 0.5 })).toHaveLength(1);
+    expect(read({ kind: "hours", maxHours: 1.3, hoursPerClass: 1.5 })).toEqual([]);
+    expect(read({ kind: "hours", maxHours: 6, hoursPerClass: 6.25 })).toEqual([]);
+  });
+
+  it("parseData は形の違う1件だけを捨て、ほかの授業と記録は残す", () => {
+    const raw = JSON.stringify({
+      version: 1,
+      courses: [mkt, hours({ id: "long", period: 4, name: "あ".repeat(41) }), hours({ id: "frac", period: 5, limit: { kind: "hours", maxHours: 1.3, hoursPerClass: 1.5 } })],
+      absences: [{ id: "a1", courseId: "mkt", date: "2026-11-12" }, { id: "a2", courseId: "frac", date: "2026-11-12" }],
+    });
+    const data = parseData(raw);
+    expect(data.courses).toEqual([mkt]);
+    expect(data.absences).toEqual([{ id: "a1", courseId: "mkt", date: "2026-11-12" }]);
+  });
+});
+
 describe("データを変える関数", () => {
   it("upsertCourse は新しい授業を足す・同じ id を書き換える", () => {
     const added = upsertCourse(EMPTY_DATA, mkt);
